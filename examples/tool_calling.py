@@ -130,13 +130,19 @@ def add_turn(prompt, messages):
         for tc in tool_calls:
             tool_call_id = tc.id
             tool_function_name = tc.function.name
-            tool_function_args = json.loads(tc.function.arguments)
-            logging.info("Function call %s(args=%s)", tool_function_name, tool_function_args)
+            try:
+                tool_function_args = json.loads(tc.function.arguments)
+            except (json.JSONDecodeError, TypeError):
+                tool_function_args = None
 
-            result = call_function(tool_function_name, tool_function_args)
-            if not result:
-                logging.warning("Function %s does not exist", tool_function_name)
-                result = "{}"
+            if not isinstance(tool_function_args, dict):
+                result = json.dumps({"error": "Tool arguments must be a JSON object."})
+            else:
+                logging.info("Function call %s(args=%s)", tool_function_name, tool_function_args)
+                result = call_function(tool_function_name, tool_function_args)
+                if not result:
+                    logging.warning("Function %s does not exist", tool_function_name)
+                    result = "{}"
             messages.append(
                 {
                     "role": "tool",
